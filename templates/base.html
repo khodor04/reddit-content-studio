@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reddit Content Studio</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">RS</div>
+      <div class="logo-text">Content<br><span>Studio</span></div>
+    </div>
+    <ul class="nav-links">
+      <li class="{{ 'active' if active == 'viral' }}">
+        <a href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          Viral Finder
+        </a>
+      </li>
+      <li class="{{ 'active' if active == 'trends' }}">
+        <a href="/trends">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          Trend Radar
+        </a>
+      </li>
+      <li class="{{ 'active' if active == 'ideas' }}">
+        <a href="/ideas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          Idea Finder
+        </a>
+      </li>
+      <li class="{{ 'active' if active == 'scripts' }}">
+        <a href="/scripts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          My Scripts
+        </a>
+      </li>
+      <li class="{{ 'active' if active == 'calendar' }}">
+        <a href="/calendar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Content Calendar
+        </a>
+      </li>
+    </ul>
+    <div class="sidebar-footer">
+      <button class="settings-btn" onclick="openSettings()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+      <div class="reddit-badge">Powered by Reddit JSON API</div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Script Modal -->
+  <div id="scriptModal" class="modal-overlay" style="display:none">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Video Script</h3>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <pre id="scriptContent" class="script-content"></pre>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="copyScript()">Copy Script</button>
+        <button class="btn btn-primary" onclick="saveScript()">Save Script</button>
+        <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Reel Modal -->
+  <div id="myReelModal" class="modal-overlay" style="display:none">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <h3>My Reel</h3>
+        <button class="modal-close" onclick="closeMyReelModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="myReelBody">
+        <div id="myReelForm">
+          <div style="margin-bottom:6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Trending topic (from Reddit)</div>
+          <div id="myReelContext" style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5"></div>
+          <div style="margin-bottom:8px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Your angle / hook idea</div>
+          <textarea id="myReelAngle" rows="3" placeholder='E.g. "what to do when the interviewer doesn\'t understand the words coming out of your mouth" or leave blank for Claude to pick the best angle'
+            style="width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:13.5px;color:var(--text);outline:none;box-sizing:border-box;resize:vertical;margin-bottom:8px"></textarea>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Your voice profile from Settings will be applied automatically.</div>
+          <button class="btn btn-primary" id="myReelGenBtn" onclick="runMyReel()" style="width:100%;justify-content:center">Generate My Reel Script</button>
+        </div>
+        <div id="myReelResult" style="display:none">
+          <pre id="myReelScript" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;line-height:1.8;color:var(--text);white-space:pre-wrap;word-break:break-word"></pre>
+        </div>
+      </div>
+      <div class="modal-footer" id="myReelFooter" style="display:none">
+        <button class="btn btn-secondary" onclick="copyMyReel()">Copy Script</button>
+        <button class="btn btn-ghost" onclick="backToMyReelForm()">Edit Angle</button>
+        <button class="btn btn-ghost" onclick="closeMyReelModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Carousel Modal -->
+  <div id="carouselModal" class="modal-overlay" style="display:none">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="carouselTitle">Instagram Carousel</h3>
+        <button class="modal-close" onclick="closeCarouselModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="carouselBody" style="padding:0">
+        <div style="padding:24px;color:var(--muted)">Generating carousel...</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="copyCarousel()">Copy All Slides</button>
+        <button class="btn btn-ghost" onclick="closeCarouselModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subreddit Discovery Modal -->
+  <div id="discoverModal" class="modal-overlay" style="display:none">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-header">
+        <h3>Discover Subreddits</h3>
+        <button class="modal-close" onclick="closeDiscover()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:16px">
+          <input type="text" id="discoverInput" placeholder="Type a topic: sales, marketing, fitness..."
+            style="flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 14px;font-size:13.5px;color:var(--text);outline:none"
+            onkeydown="if(event.key==='Enter') runDiscover()">
+          <button class="btn btn-primary" onclick="runDiscover()" id="discoverBtn">Search</button>
+        </div>
+        <div id="discoverSource" style="font-size:11px;color:var(--muted);margin-bottom:10px"></div>
+        <div id="discoverResults"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Brief Modal -->
+  <div id="briefModal" class="modal-overlay" style="display:none">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h3 id="briefModalTitle">Content Brief</h3>
+        <button class="modal-close" onclick="closeBriefModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="briefBody" style="padding:0">
+        <div style="padding:24px;color:var(--muted)">Generating brief...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-overlay" style="display:none">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button class="modal-close" onclick="closeSettings()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:20px">
+          <label style="display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Anthropic API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="sk-ant-..." style="width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:13.5px;color:var(--text);outline:none;box-sizing:border-box">
+          <div id="keyStatus" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px">Required for AI features. Get your key at <span style="color:var(--accent)">console.anthropic.com</span></div>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Your Content Voice</label>
+          <textarea id="voiceInput" rows="5" placeholder="Describe your style so AI writes in YOUR voice. Example:&#10;&#10;I'm direct and a bit sarcastic. I talk like I'm explaining things to a smart friend. I use short sentences. I make people laugh but always deliver real value. My audience is 25-35 year olds who want to level up their career and money. I often use relatable scenarios and pop culture references." style="width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--text);outline:none;box-sizing:border-box;resize:vertical;line-height:1.5"></textarea>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">The more specific you are, the better the scripts sound like you.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+        <button class="btn btn-ghost" onclick="closeSettings()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

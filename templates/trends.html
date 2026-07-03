@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Trend Radar</h1>
+    <p class="subtitle">Rising posts across Reddit — catch stories before they peak</p>
+  </div>
+  <button class="btn btn-primary" onclick="fetchTrends()" id="fetchBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+    Refresh
+  </button>
+</div>
+
+<div id="loading" class="loading-state" style="display:none">
+  <div class="spinner"></div>
+  <p>Scanning Reddit for rising stories...</p>
+</div>
+
+<div id="emptyState" class="empty-state">
+  <div class="empty-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+  </div>
+  <h3>Ready to scan trends</h3>
+  <p>Click Refresh to see what's rising on Reddit right now</p>
+</div>
+
+<div id="results" style="display:none">
+  <div class="section-label" id="trendMeta"></div>
+  <div class="trend-list" id="trendList"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPost = null;
+
+async function fetchTrends() {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('fetchBtn').disabled = true;
+
+  try {
+    const res = await fetch('/api/trends');
+    const { posts } = await res.json();
+    renderTrends(posts);
+  } catch(e) {
+    showToast('Error fetching trends.', 'error');
+    document.getElementById('emptyState').style.display = 'flex';
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('fetchBtn').disabled = false;
+  }
+}
+
+function renderTrends(posts) {
+  if (!posts.length) {
+    document.getElementById('emptyState').style.display = 'flex';
+    return;
+  }
+  window._trendPosts = posts;
+
+  document.getElementById('trendMeta').textContent = `${posts.length} rising posts found`;
+
+  const list = document.getElementById('trendList');
+  list.innerHTML = posts.map((p, i) => `
+    <div class="trend-item ${p.is_self ? 'has-story' : ''}" onclick="toggleTrend(this, ${i})">
+      <div class="trend-rank">${i + 1}</div>
+      <div class="trend-body">
+        <div class="trend-top">
+          <span class="sub-badge">r/${p.subreddit}</span>
+          ${p.is_self ? '<span class="story-tag">Story</span>' : '<span class="link-tag">Link</span>'}
+        </div>
+        <div class="trend-title">${escapeHtml(p.title)}</div>
+        <div class="trend-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polyline points="18 15 12 9 6 15"/></svg>
+            ${fmtNum(p.score)}
+          </span>
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            ${fmtNum(p.num_comments)}
+          </span>
+          <a href="${p.url}" target="_blank" class="stat link" onclick="event.stopPropagation()">Open</a>
+        </div>
+        <div class="trend-expand" style="display:none">
+          ${p.selftext ? `<div class="post-preview">${escapeHtml(p.selftext.slice(0, 400))}${p.selftext.length > 400 ? '...' : ''}</div>` : ''}
+          ${p.is_self ? `<div class="post-actions"><button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); generateScript(${i})">Generate Script</button><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); generateBrief(window._trendPosts[${i}])">Content Brief</button></div>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('results').style.display = 'block';
+}
+
+function toggleTrend(el, i) {
+  const expand = el.querySelector('.trend-expand');
+  const isOpen = expand.style.display !== 'none';
+  document.querySelectorAll('.trend-expand').forEach(e => e.style.display = 'none');
+  document.querySelectorAll('.trend-item').forEach(t => t.classList.remove('open'));
+  if (!isOpen) {
+    expand.style.display = 'block';
+    el.classList.add('open');
+  }
+}
+
+async function generateScript(index) {
+  const post = window._trendPosts[index];
+  currentPost = post;
+  openModal('Generating script...', 'Fetching post + top comments from Reddit...');
+
+  try {
+    const res = await fetch('/api/script', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ post }),
+    });
+    const { script } = await res.json();
+    document.getElementById('modalTitle').textContent = post.title.slice(0, 60) + (post.title.length > 60 ? '...' : '');
+    document.getElementById('scriptContent').textContent = script;
+    window._currentScript = script;
+  } catch(e) {
+    document.getElementById('scriptContent').textContent = 'Error generating script.';
+  }
+}
+</script>
+{% endblock %}

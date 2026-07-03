@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Viral Finder</h1>
+    <p class="subtitle">Top Reddit stories ranked by engagement + recency</p>
+  </div>
+  <button class="btn btn-primary" onclick="fetchViral()" id="fetchBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    Find Stories
+  </button>
+</div>
+
+<div class="toolbar">
+  <div class="filter-group">
+    <label>Time Range</label>
+    <div class="pill-group" id="timeFilter">
+      <button class="pill active" data-val="day">Past 24h</button>
+      <button class="pill" data-val="week">Past Week</button>
+      <button class="pill" data-val="month">Past Month</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Sort By</label>
+    <div class="pill-group" id="sortFilter">
+      <button class="pill active" data-val="virality">Virality</button>
+      <button class="pill" data-val="ig">📱 IG Score</button>
+      <button class="pill" data-val="comments">Comments</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Subreddits</label>
+    <div class="pill-group" id="subFilter">
+      <button class="pill active" data-val="all">All Content Subs</button>
+      <button class="pill" data-val="aita">AITA Only</button>
+      <button class="pill" data-val="stories">Story Subs</button>
+      <button class="pill" data-val="revenge">Revenge Subs</button>
+      <button class="pill" data-val="custom">Custom</button>
+    </div>
+  </div>
+  <div class="filter-group" id="customSubsRow" style="display:none">
+    <label>Enter subreddits <span style="color:var(--muted);font-weight:400">(comma-separated, no r/)</span></label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="text" id="customSubs" placeholder="e.g. marketing, sales, Entrepreneur"
+             style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text);font-size:13.5px;outline:none;width:340px;max-width:100%">
+      <button class="btn btn-secondary btn-sm" onclick="openDiscover('customSubs')">Discover</button>
+    </div>
+  </div>
+</div>
+
+<div id="emptyState" class="empty-state">
+  <div class="empty-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+  </div>
+  <h3>Ready to find viral stories</h3>
+  <p>Click "Find Stories" to fetch the highest-scoring Reddit posts right now</p>
+</div>
+
+<div id="loading" class="loading-state" style="display:none">
+  <div class="spinner"></div>
+  <p>Scraping Reddit and calculating virality scores...</p>
+</div>
+
+<div id="results" class="post-grid" style="display:none"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SUB_PRESETS = {
+  all:     null,
+  aita:    ['AmItheAsshole','AITAH'],
+  stories: ['AmItheAsshole','AITAH','raisedbynarcissists','ProRevenge'],
+  revenge: ['pettyrevenge','ProRevenge','MaliciousCompliance','EntitledParents'],
+};
+
+let currentPost = null;
+
+// Check for extension-imported posts on page load
+(async function checkExtensionImport() {
+  try {
+    const res  = await fetch('/api/ingest/get');
+    const data = await res.json();
+    if (data.posts && data.posts.length) {
+      document.getElementById('emptyState').style.display = 'none';
+      showToast(`${data.posts.length} posts imported from Reddit extension`);
+      renderPosts(data.posts);
+    }
+    if (data.post && data.post.post && new URLSearchParams(location.search).get('import_post')) {
+      const { post, comments } = data.post;
+      openModal('Generating script...', 'Fetching from imported post...');
+      const res2  = await fetch('/api/script', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ post }) });
+      const { script } = await res2.json();
+      document.getElementById('modalTitle').textContent = post.title.slice(0,60);
+      document.getElementById('scriptContent').textContent = script;
+      window._currentScript = script;
+      window._currentPost   = post;
+    }
+  } catch(e) {}
+})();
+
+// Pill group toggle
+document.querySelectorAll('.pill-group').forEach(group => {
+  group.querySelectorAll('.pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      group.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      if (group.id === 'subFilter') {
+        document.getElementById('customSubsRow').style.display =
+          pill.dataset.val === 'custom' ? 'flex' : 'none';
+      }
+      if (group.id === 'sortFilter' && window._posts) {
+        sortAndRender(pill.dataset.val);
+      }
+    });
+  });
+});
+
+function sortAndRender(sortBy) {
+  if (!window._posts) return;
+  const sorted = [...window._posts].sort((a, b) => {
+    if (sortBy === 'ig')       return (b.ig_score || 0) - (a.ig_score || 0);
+    if (sortBy === 'comments') return b.num_comments - a.num_comments;
+    return (b.virality_score || 0) - (a.virality_score || 0);
+  });
+  renderPosts(sorted);
+}
+
+async function fetchViral() {
+  const timeFilter = document.querySelector('#timeFilter .pill.active').dataset.val;
+  const subKey     = document.querySelector('#subFilter .pill.active').dataset.val;
+  let subreddits   = SUB_PRESETS[subKey];
+
+  if (subKey === 'custom') {
+    const raw = document.getElementById('customSubs').value;
+    subreddits = raw.split(',').map(s => s.trim().replace(/^r\//i, '')).filter(Boolean);
+    if (!subreddits.length) { showToast('Enter at least one subreddit.', 'error'); return; }
+  }
+
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('fetchBtn').disabled = true;
+
+  try {
+    const res = await fetch('/api/viral', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ time_filter: timeFilter, subreddits }),
+    });
+    const { posts } = await res.json();
+    renderPosts(posts);
+  } catch(e) {
+    showToast('Error fetching posts. Check your connection.', 'error');
+    document.getElementById('emptyState').style.display = 'flex';
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('fetchBtn').disabled = false;
+  }
+}
+
+function renderPosts(posts) {
+  const container = document.getElementById('results');
+  if (!posts.length) {
+    document.getElementById('emptyState').style.display = 'flex';
+    return;
+  }
+  container.innerHTML = posts.map((p, i) => `
+    <div class="post-card" onclick="toggleExpand(this, ${i})" data-index="${i}" data-post='${JSON.stringify(p).replace(/'/g, "&#39;")}'>
+      <div class="post-rank">#${i + 1}</div>
+      <div class="post-main">
+        <div class="post-meta">
+          <span class="sub-badge">r/${p.subreddit}</span>
+          <span class="virality-badge ${viralityClass(p.virality_score)}">${viralityLabel(p.virality_score)} ${fmtNum(p.virality_score)}</span>
+          ${p.ig_score >= 1000 ? `<span class="ig-badge">📱 IG ${fmtNum(p.ig_score)}</span>` : ''}
+        </div>
+        <h3 class="post-title">${escapeHtml(p.title)}</h3>
+        <div class="post-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="18 15 12 9 6 15"/></svg>
+            ${fmtNum(p.score)}
+          </span>
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            ${fmtNum(p.num_comments)}
+          </span>
+          <a href="${p.url}" target="_blank" class="stat link" onclick="event.stopPropagation()">View on Reddit</a>
+        </div>
+        <div class="post-expand" style="display:none">
+          <div class="post-preview">${escapeHtml((p.selftext || '').slice(0, 500))}${p.selftext && p.selftext.length > 500 ? '...' : ''}</div>
+          <div class="post-actions">
+            <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openMyReel(window._posts[${i}])">My Reel</button>
+            <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); generateCarousel(window._posts[${i}])">Carousel</button>
+            <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); generateBrief(window._posts[${i}])">Brief</button>
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); generateScript(${i})">Script</button>
+            <a href="${p.url}" target="_blank" class="btn btn-ghost btn-sm" onclick="event.stopPropagation()">Open</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // Store posts globally
+  window._posts = posts;
+  container.style.display = 'grid';
+}
+
+function toggleExpand(card, i) {
+  const expand = card.querySelector('.post-expand');
+  const isOpen = expand.style.display !== 'none';
+  document.querySelectorAll('.post-expand').forEach(e => e.style.display = 'none');
+  document.querySelectorAll('.post-card').forEach(c => c.classList.remove('open'));
+  if (!isOpen) {
+    expand.style.display = 'block';
+    card.classList.add('open');
+  }
+}
+
+async function generateScript(index) {
+  const post = window._posts[index];
+  openModal('Generating script...', '');
+  document.getElementById('scriptContent').textContent = 'Fetching post + top comments from Reddit...';
+  currentPost = post;
+
+  try {
+    const res = await fetch('/api/script', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ post }),
+    });
+    const { script } = await res.json();
+    document.getElementById('modalTitle').textContent = post.title.slice(0, 60) + (post.title.length > 60 ? '...' : '');
+    document.getElementById('scriptContent').textContent = script;
+    window._currentScript = script;
+  } catch(e) {
+    document.getElementById('scriptContent').textContent = 'Error generating script. Try again.';
+  }
+}
+
+function viralityClass(score) {
+  if (score >= 5000) return 'hot';
+  if (score >= 1000) return 'rising';
+  return 'low';
+}
+function viralityLabel(score) {
+  if (score >= 5000) return '🔥';
+  if (score >= 1000) return '⚡';
+  return '📊';
+}
+</script>
+{% endblock %}

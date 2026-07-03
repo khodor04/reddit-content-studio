@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My Scripts</h1>
+    <p class="subtitle">{{ saved_scripts|length }} saved script{{ 's' if saved_scripts|length != 1 }}</p>
+  </div>
+  <a href="/" class="btn btn-primary">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New Script
+  </a>
+</div>
+
+{% if not saved_scripts %}
+<div class="empty-state">
+  <div class="empty-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+  </div>
+  <h3>No scripts saved yet</h3>
+  <p>Go to Viral Finder or Trend Radar, find a story, and click "Generate Script" then "Save Script"</p>
+  <a href="/" class="btn btn-primary" style="margin-top:16px">Go to Viral Finder</a>
+</div>
+{% else %}
+<div class="scripts-grid">
+  {% for s in saved_scripts %}
+  <div class="script-card" id="card-{{ s.id }}">
+    <div class="script-card-header">
+      <div>
+        <div class="script-subreddit">r/{{ s.subreddit or 'reddit' }}</div>
+        <div class="script-title">{{ s.title[:80] }}{{ '...' if s.title|length > 80 }}</div>
+        <div class="script-date">{{ (s.created_at | int) | datetimeformat }}</div>
+      </div>
+    </div>
+    <div class="script-preview">{{ s.script[:200] }}...</div>
+    <div class="script-card-actions">
+      <button class="btn btn-secondary btn-sm" onclick="viewScript({{ loop.index0 }})">View Full</button>
+      <button class="btn btn-ghost btn-sm" onclick="copyDirect({{ loop.index0 }})">Copy</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteScript({{ s.id }})">Delete</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SCRIPTS = {{ saved_scripts | tojson }};
+
+function viewScript(i) {
+  const s = SCRIPTS[i];
+  window._currentScript = s.script;
+  window._currentPost = { id: s.post_id, title: s.title, subreddit: s.subreddit };
+  openModal(s.title, s.script);
+  // Hide save button since already saved
+  document.querySelector('.modal-footer .btn-primary').style.display = 'none';
+}
+
+function copyDirect(i) {
+  navigator.clipboard.writeText(SCRIPTS[i].script).then(() => showToast('Script copied!'));
+}
+
+async function deleteScript(id) {
+  if (!confirm('Delete this script?')) return;
+  const res = await fetch(`/api/delete-script/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    document.getElementById(`card-${id}`).remove();
+    showToast('Script deleted');
+  }
+}
+</script>
+{% endblock %}

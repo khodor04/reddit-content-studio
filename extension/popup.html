@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 340px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f13;
+      color: #e8e8f0;
+      font-size: 13px;
+    }
+    .header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid #2d2d3d;
+      background: #1a1a22;
+    }
+    .logo {
+      background: #ff4500; color: #fff; font-weight: 800;
+      font-size: 11px; width: 28px; height: 28px;
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .header h1 { font-size: 13.5px; font-weight: 700; }
+    .header p  { font-size: 11px; color: #8888a8; margin-top: 1px; }
+
+    .body { padding: 14px 16px; }
+
+    .page-type {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .05em; color: #ff4500;
+      background: rgba(255,69,0,.12); padding: 3px 10px;
+      border-radius: 20px; margin-bottom: 12px;
+    }
+
+    .summary {
+      background: #1a1a22; border: 1px solid #2d2d3d;
+      border-radius: 8px; padding: 12px; margin-bottom: 12px;
+    }
+    .summary-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+    .summary-rows { display: flex; flex-direction: column; gap: 4px; }
+    .summary-row  { display: flex; justify-content: space-between; font-size: 12px; color: #8888a8; }
+    .summary-row span:last-child { color: #e8e8f0; font-weight: 500; }
+
+    .preview {
+      max-height: 160px; overflow-y: auto;
+      background: #1a1a22; border: 1px solid #2d2d3d;
+      border-radius: 8px; margin-bottom: 12px;
+    }
+    .preview-item {
+      padding: 8px 12px; border-bottom: 1px solid #2d2d3d; font-size: 12px;
+    }
+    .preview-item:last-child { border-bottom: none; }
+    .preview-name  { font-weight: 600; color: #ff4500; margin-bottom: 2px; }
+    .preview-meta  { color: #8888a8; font-size: 11px; }
+    .preview-title { color: #e8e8f0; margin-bottom: 2px; line-height: 1.3; }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer; border: none;
+      transition: opacity .15s;
+    }
+    .btn:hover { opacity: .9; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn-primary   { background: #ff4500; color: #fff; margin-bottom: 8px; }
+    .btn-secondary { background: #22222e; color: #e8e8f0; border: 1px solid #2d2d3d; }
+
+    .status { font-size: 12px; color: #8888a8; text-align: center; margin-top: 10px; }
+    .status.ok  { color: #4caf50; }
+    .status.err { color: #ff5252; }
+
+    .not-reddit {
+      padding: 24px 16px; text-align: center; color: #8888a8; font-size: 13px;
+    }
+    .not-reddit svg { margin-bottom: 10px; opacity: .4; }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2d2d3d; border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">RS</div>
+    <div>
+      <h1>Content Studio</h1>
+      <p>Reddit importer</p>
+    </div>
+  </div>
+
+  <div id="root" class="body">
+    <div class="status">Detecting page...</div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

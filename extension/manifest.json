@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Reddit Content Studio",
+  "version": "1.0",
+  "description": "Import Reddit data into Content Studio with one click",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "host_permissions": [
+    "https://*.reddit.com/*",
+    "http://localhost:5000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://*.reddit.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Reddit Content Studio"
+  }
+}

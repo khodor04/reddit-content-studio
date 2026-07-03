@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Setup — Reddit Content Studio</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+    .setup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 600px;
+    }
+    .setup-logo { display: flex; align-items: center; gap: 14px; margin-bottom: 32px; }
+    .setup-logo .logo-icon { width: 44px; height: 44px; font-size: 15px; border-radius: 12px; }
+    .setup-logo h1 { font-size: 22px; font-weight: 700; }
+    .setup-logo p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    .steps { margin-bottom: 32px; }
+    .steps h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 16px; }
+    .step { display: flex; gap: 14px; margin-bottom: 14px; }
+    .step-num {
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .step-body { font-size: 13.5px; line-height: 1.6; color: var(--text); }
+    .step-body a { color: var(--accent); }
+    .step-body code {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+    .step-body .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+    .form-group { margin-bottom: 18px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; }
+    .form-group input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s;
+    }
+    .form-group input:focus { border-color: var(--accent); }
+    .form-group input::placeholder { color: var(--muted); }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+    #errorMsg { color: var(--danger); font-size: 13px; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="setup-card">
+    <div class="setup-logo">
+      <div class="logo-icon" style="background:var(--accent);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;border-radius:12px;width:44px;height:44px;">RS</div>
+      <div>
+        <h1>Reddit Content Studio</h1>
+        <p>One-time setup — takes about 2 minutes</p>
+      </div>
+    </div>
+
+    <div class="steps">
+      <h2>Connect to Reddit API (free)</h2>
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          Go to <a href="https://www.reddit.com/prefs/apps" target="_blank">reddit.com/prefs/apps</a> and log in to your Reddit account.
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          Scroll to the bottom and click <strong>"create another app..."</strong>
+          <div class="note">If it's your first app you'll see "create an app" instead — same thing.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          Fill in the form:
+          <ul style="margin-top:6px;padding-left:18px;line-height:2">
+            <li><strong>Name:</strong> anything, e.g. <code>ContentStudio</code></li>
+            <li><strong>Type:</strong> select <code>script</code></li>
+            <li><strong>Redirect URI:</strong> <code>http://localhost</code></li>
+          </ul>
+          Click <strong>"create app"</strong>.
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          Copy the two values and paste them below:
+          <ul style="margin-top:6px;padding-left:18px;line-height:2">
+            <li><strong>Client ID</strong> — the short string directly under your app name</li>
+            <li><strong>Client Secret</strong> — the value next to "secret"</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="form-group">
+      <label>Client ID</label>
+      <input type="text" id="clientId" placeholder="e.g. aBcDeFgHiJkLmN" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Client Secret</label>
+      <input type="password" id="clientSecret" placeholder="e.g. xYz123...">
+    </div>
+
+    <button class="btn btn-primary" onclick="saveCreds()" id="saveBtn" style="width:100%;justify-content:center;padding:12px">
+      Connect and Launch App
+    </button>
+    <div id="errorMsg"></div>
+  </div>
+
+  <script>
+  async function saveCreds() {
+    const cid  = document.getElementById('clientId').value.trim();
+    const csec = document.getElementById('clientSecret').value.trim();
+    const err  = document.getElementById('errorMsg');
+    err.style.display = 'none';
+
+    if (!cid || !csec) {
+      err.textContent = 'Both fields are required.';
+      err.style.display = 'block';
+      return;
+    }
+
+    document.getElementById('saveBtn').disabled = true;
+    document.getElementById('saveBtn').textContent = 'Saving...';
+
+    try {
+      const res = await fetch('/api/save-creds', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ client_id: cid, client_secret: csec }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        window.location.href = '/';
+      } else {
+        throw new Error(data.error || 'Unknown error');
+      }
+    } catch(e) {
+      err.textContent = 'Error: ' + e.message;
+      err.style.display = 'block';
+      document.getElementById('saveBtn').disabled = false;
+      document.getElementById('saveBtn').textContent = 'Connect and Launch App';
+    }
+  }
+  </script>
+</body>
+</html>

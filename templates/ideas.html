@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Idea Finder</h1>
+    <p class="subtitle">Search Reddit for product ideas, pain points, and market gaps</p>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="filter-group">
+    <label>Search Type</label>
+    <div class="pill-group" id="searchFilter">
+      {% for key, search in searches.items() %}
+      <button class="pill {{ 'active' if loop.first }}" data-val="{{ key }}" title="{{ search.desc }}">{{ search.name }}</button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div id="emptyState" class="empty-state">
+  <div class="empty-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+  </div>
+  <h3>Find market opportunities</h3>
+  <p>Click a search type to find posts about missing tools, expensive alternatives, pain points, or SaaS ideas</p>
+</div>
+
+<div id="loading" class="loading-state" style="display:none">
+  <div class="spinner"></div>
+  <p>Searching Reddit for matching posts...</p>
+</div>
+
+<div id="results" style="display:none">
+  <div class="results-meta">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <span class="section-label" id="resultsMeta"></span>
+      <button class="btn btn-secondary btn-sm" onclick="location.reload()">New Search</button>
+    </div>
+    <div class="post-grid" id="resultsList"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const IDEA_SEARCHES = {{ searches | tojson }};
+let currentPost = null;
+let currentResults = [];
+
+// Pill group toggle
+document.querySelectorAll('#searchFilter .pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('#searchFilter .pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    runSearch(pill.dataset.val);
+  });
+});
+
+// Auto-search on load
+window.addEventListener('load', () => {
+  const active = document.querySelector('#searchFilter .pill.active');
+  if (active) runSearch(active.dataset.val);
+});
+
+async function runSearch(searchKey) {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loading').style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/search-ideas', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ search_key: searchKey }),
+    });
+    const { posts, query } = await res.json();
+    currentResults = posts;
+    renderResults(posts, searchKey, query);
+  } catch(e) {
+    showToast('Error searching. Try again.', 'error');
+    document.getElementById('emptyState').style.display = 'flex';
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function renderResults(posts, key, query) {
+  if (!posts.length) {
+    document.getElementById('emptyState').style.display = 'flex';
+    return;
+  }
+
+  const search = IDEA_SEARCHES[key];
+  document.getElementById('resultsMeta').textContent = `${posts.length} posts found: ${search.name}`;
+
+  const html = posts.map((p, i) => `
+    <div class="post-card" onclick="toggleExpand(this, ${i})" data-index="${i}" data-post='${JSON.stringify(p).replace(/'/g, "&#39;")}'>
+      <div class="post-rank">#${i + 1}</div>
+      <div class="post-main">
+        <div class="post-meta">
+          <span class="sub-badge">r/${p.subreddit}</span>
+          <span class="virality-badge ${viralityClass(p.virality_score)}">${viralityLabel(p.virality_score)} ${fmtNum(p.virality_score)}</span>
+        </div>
+        <h3 class="post-title">${escapeHtml(p.title)}</h3>
+        <div class="post-stats">
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="18 15 12 9 6 15"/></svg>
+            ${fmtNum(p.score)}
+          </span>
+          <span class="stat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            ${fmtNum(p.num_comments)}
+          </span>
+          <a href="${p.url}" target="_blank" class="stat link" onclick="event.stopPropagation()">View on Reddit</a>
+        </div>
+        <div class="post-expand" style="display:none">
+          <div class="post-preview">${escapeHtml((p.selftext || '').slice(0, 500))}${p.selftext && p.selftext.length > 500 ? '...' : ''}</div>
+          <div class="post-actions">
+            <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); generateScript(${i})">Generate Script</button>
+            <a href="${p.url}" target="_blank" class="btn btn-ghost btn-sm" onclick="event.stopPropagation()">Open Post</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('resultsList').innerHTML = html;
+  document.getElementById('results').style.display = 'block';
+}
+
+function toggleExpand(card, i) {
+  const expand = card.querySelector('.post-expand');
+  const isOpen = expand.style.display !== 'none';
+  document.querySelectorAll('.post-expand').forEach(e => e.style.display = 'none');
+  document.querySelectorAll('.post-card').forEach(c => c.classList.remove('open'));
+  if (!isOpen) {
+    expand.style.display = 'block';
+    card.classList.add('open');
+  }
+}
+
+async function generateScript(i) {
+  const post = currentResults[i];
+  openModal('Generating script...', 'Fetching post + top comments from Reddit...');
+  currentPost = post;
+
+  try {
+    const res = await fetch('/api/script', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ post }),
+    });
+    const { script } = await res.json();
+    document.getElementById('modalTitle').textContent = post.title.slice(0, 60) + (post.title.length > 60 ? '...' : '');
+    document.getElementById('scriptContent').textContent = script;
+    window._currentScript = script;
+    window._currentPost = post;
+  } catch(e) {
+    document.getElementById('scriptContent').textContent = 'Error generating script. Try again.';
+  }
+}
+
+function viralityClass(score) {
+  if (score >= 5000) return 'hot';
+  if (score >= 1000) return 'rising';
+  return 'low';
+}
+function viralityLabel(score) {
+  if (score >= 5000) return '🔥';
+  if (score >= 1000) return '⚡';
+  return '📊';
+}
+</script>
+{% endblock %}
